@@ -209,7 +209,8 @@ const moreStrings = <String, Map<String, String>>{
     'callsModuleIntro': 'Reads your call log on this device only.',
     'phoneModule': 'Phone contacts',
     'phoneModuleSub': 'Manage the contacts stored on this device',
-    'phoneModuleIntro': 'Off keeps Contact Flow to your library and files only.',
+    'phoneModuleIntro':
+        'Off keeps Contact Flow to your library and files only.',
     'modules': 'Modules',
     'opClearField': 'Clear a field',
     'opClearFieldSub': 'Erase the name, company or note on these contacts',
@@ -1459,14 +1460,17 @@ const moreStrings = <String, Map<String, String>>{
     'groupTagsDone': 'Se añadieron {n} etiquetas a números',
     'discardEditBody': 'Los cambios en este contacto no se guardarán.',
     'callsModule': 'Registro de llamadas',
-    'callsModuleSub': 'Encuentra y guarda números a los que llamaste y no guardaste',
+    'callsModuleSub':
+        'Encuentra y guarda números a los que llamaste y no guardaste',
     'callsModuleIntro': 'Lee tu registro de llamadas solo en este dispositivo.',
     'phoneModule': 'Contactos del teléfono',
     'phoneModuleSub': 'Gestiona los contactos guardados en este dispositivo',
-    'phoneModuleIntro': 'Desactivado deja Contact Flow solo para tu biblioteca y archivos.',
+    'phoneModuleIntro':
+        'Desactivado deja Contact Flow solo para tu biblioteca y archivos.',
     'modules': 'Módulos',
     'opClearField': 'Borrar un campo',
-    'opClearFieldSub': 'Elimina el nombre, la empresa o la nota de estos contactos',
+    'opClearFieldSub':
+        'Elimina el nombre, la empresa o la nota de estos contactos',
     'blankBoth': 'Nombre y empresa',
   },
   'fr': {
@@ -2012,11 +2016,14 @@ const moreStrings = <String, Map<String, String>>{
     'discardEditBody':
         'Les modifications de ce contact ne seront pas enregistrées.',
     'callsModule': 'Journal d’appels',
-    'callsModuleSub': 'Trouvez et enregistrez les numéros appelés mais jamais enregistrés',
-    'callsModuleIntro': 'Lit votre journal d’appels sur cet appareil uniquement.',
+    'callsModuleSub':
+        'Trouvez et enregistrez les numéros appelés mais jamais enregistrés',
+    'callsModuleIntro':
+        'Lit votre journal d’appels sur cet appareil uniquement.',
     'phoneModule': 'Contacts du téléphone',
     'phoneModuleSub': 'Gérez les contacts enregistrés sur cet appareil',
-    'phoneModuleIntro': 'Désactivé, Contact Flow se limite à votre bibliothèque et vos fichiers.',
+    'phoneModuleIntro':
+        'Désactivé, Contact Flow se limite à votre bibliothèque et vos fichiers.',
     'modules': 'Modules',
     'opClearField': 'Effacer un champ',
     'opClearFieldSub': 'Efface le nom, l’entreprise ou la note de ces contacts',

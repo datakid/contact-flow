@@ -55,20 +55,21 @@ class _SheetAction {
 }
 
 Widget _sheetTile(BuildContext c, _SheetAction a, Palette p) => ListTile(
-      key: a.key,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-      leading: Icon(a.icon, color: a.danger ? p.accent : p.ink),
-      title: Text(
-        a.label,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: a.danger ? p.accentText : p.ink,
-        ),
-      ),
-      subtitle:
-          a.sub == null ? null : Text(a.sub!, style: TextStyle(color: p.inkSoft)),
-      onTap: () => Navigator.pop(c, a),
-    );
+  key: a.key,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+  leading: Icon(a.icon, color: a.danger ? p.accent : p.ink),
+  title: Text(
+    a.label,
+    style: TextStyle(
+      fontWeight: FontWeight.w700,
+      color: a.danger ? p.accentText : p.ink,
+    ),
+  ),
+  subtitle: a.sub == null
+      ? null
+      : Text(a.sub!, style: TextStyle(color: p.inkSoft)),
+  onTap: () => Navigator.pop(c, a),
+);
 
 Future<void> _actionSheet(
   BuildContext context,

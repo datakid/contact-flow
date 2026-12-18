@@ -117,7 +117,10 @@ class _BatchScreenState extends State<BatchScreen> {
 
   List<Person> get _targets => _picked.isEmpty
       ? _rows
-      : [for (final r in _rows) if (_picked.contains(r.id)) r];
+      : [
+          for (final r in _rows)
+            if (_picked.contains(r.id)) r,
+        ];
 
   void _snapshot() {
     _history.add(_rows.map(clonePerson).toList());
@@ -427,202 +430,216 @@ class _BatchScreenState extends State<BatchScreen> {
             focusNode: FocusNode(skipTraversal: true),
             child: Scaffold(
               appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.close_rounded),
-            onPressed: _leave,
-          ),
-          title: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: Text(
-              _picked.isEmpty
-                  ? l.t('batchEdit')
-                  : l.n(_picked.length, 'rowsOne', 'rowsN'),
-              key: ValueKey(_picked.isEmpty),
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-            ),
-          ),
-          centerTitle: true,
-          actions: [
-            IconButton(
-              tooltip: l.t('undo'),
-              onPressed: _history.isEmpty ? null : _undo,
-              icon: const Icon(Icons.undo_rounded),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 12, 6),
-                child: Row(
+                leading: IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: _leave,
+                ),
+                title: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    _picked.isEmpty
+                        ? l.t('batchEdit')
+                        : l.n(_picked.length, 'rowsOne', 'rowsN'),
+                    key: ValueKey(_picked.isEmpty),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+                centerTitle: true,
+                actions: [
+                  IconButton(
+                    tooltip: l.t('undo'),
+                    onPressed: _history.isEmpty ? null : _undo,
+                    icon: const Icon(Icons.undo_rounded),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+              body: SafeArea(
+                top: false,
+                child: Column(
                   children: [
-                    Expanded(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 12, 6),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Flexible(
-                            child: Text(
-                              l.n(_rows.length, 'contacts_one', 'contacts_many'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: p.ink,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
+                          Expanded(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    l.n(
+                                      _rows.length,
+                                      'contacts_one',
+                                      'contacts_many',
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 200),
+                                    child: changed == 0
+                                        ? Text(
+                                            l.t('tapCell'),
+                                            key: const ValueKey('hint'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: p.inkFaint,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          )
+                                        : Tag(
+                                            l.t('changedN', {'n': changed}),
+                                            key: ValueKey(changed),
+                                            color: p.accentText,
+                                          ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              child: changed == 0
-                                  ? Text(
-                                      l.t('tapCell'),
-                                      key: const ValueKey('hint'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: p.inkFaint,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    )
-                                  : Tag(
-                                      l.t('changedN', {'n': changed}),
-                                      key: ValueKey(changed),
-                                      color: p.accentText,
-                                    ),
+                          TextButton(
+                            key: const ValueKey('batch-pick-all'),
+                            onPressed: _rows.isEmpty ? null : _pickAll,
+                            style: TextButton.styleFrom(
+                              foregroundColor: p.accentText,
+                            ),
+                            child: Text(
+                              _picked.length == _rows.length && _rows.isNotEmpty
+                                  ? l.t('clearSel')
+                                  : l.t('selectAll'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    TextButton(
-                      key: const ValueKey('batch-pick-all'),
-                      onPressed: _rows.isEmpty ? null : _pickAll,
-                      style: TextButton.styleFrom(foregroundColor: p.accentText),
-                      child: Text(
-                        _picked.length == _rows.length && _rows.isNotEmpty
-                            ? l.t('clearSel')
-                            : l.t('selectAll'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: p.sheet,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: p.hairline),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Scrollbar(
-                    controller: _hScroll,
-                    child: SingleChildScrollView(
-                      controller: _hScroll,
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: width,
-                        child: Column(
-                          children: [
-                            _header(l, p, cols),
-                            Expanded(
-                              child: ListView.builder(
-                                controller: _vScroll,
-                                itemCount: _rows.length,
-                                itemExtent: _rowH,
-                                keyboardDismissBehavior:
-                                    ScrollViewKeyboardDismissBehavior.manual,
-                                padding: const EdgeInsets.only(bottom: 12),
-                                itemBuilder: (c, i) => _row(p, i, cols),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              AnimatedSize(
-                duration: AppMotion.base,
-                curve: AppMotion.curve,
-                alignment: AlignmentDirectional.bottomEnd,
-                child: _picked.isEmpty
-                    ? const SizedBox(width: double.infinity)
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 10, 12, 0),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.table_rows_rounded,
-                              size: 16,
-                              color: p.accentText,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                l.n(_picked.length, 'rowsOne', 'rowsN'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: p.accentText,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              key: const ValueKey('batch-clear-pick'),
-                              onPressed: _clearPicked,
-                              style: TextButton.styleFrom(
-                                foregroundColor: p.inkSoft,
-                              ),
-                              child: Text(
-                                l.t('clearSel'),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-                child: Row(
-                  children: [
-                    GhostButton(
-                      label: l.t('operations'),
-                      icon: Icons.auto_fix_high_rounded,
-                      onTap: _saving ? null : () => _openOps(context),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
-                      child: PrimaryButton(
-                        label: changed == 0
-                            ? l.t('done')
-                            : l.n(changed, 'saveOne', 'saveN'),
-                        icon: Icons.check_rounded,
-                        busy: _saving,
-                        onTap: _save,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: p.sheet,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: p.hairline),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Scrollbar(
+                          controller: _hScroll,
+                          child: SingleChildScrollView(
+                            controller: _hScroll,
+                            scrollDirection: Axis.horizontal,
+                            child: SizedBox(
+                              width: width,
+                              child: Column(
+                                children: [
+                                  _header(l, p, cols),
+                                  Expanded(
+                                    child: ListView.builder(
+                                      controller: _vScroll,
+                                      itemCount: _rows.length,
+                                      itemExtent: _rowH,
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .manual,
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
+                                      itemBuilder: (c, i) => _row(p, i, cols),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    AnimatedSize(
+                      duration: AppMotion.base,
+                      curve: AppMotion.curve,
+                      alignment: AlignmentDirectional.bottomEnd,
+                      child: _picked.isEmpty
+                          ? const SizedBox(width: double.infinity)
+                          : Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 10, 12, 0),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.table_rows_rounded,
+                                    size: 16,
+                                    color: p.accentText,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l.n(_picked.length, 'rowsOne', 'rowsN'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: p.accentText,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    key: const ValueKey('batch-clear-pick'),
+                                    onPressed: _clearPicked,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: p.inkSoft,
+                                    ),
+                                    child: Text(
+                                      l.t('clearSel'),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+                      child: Row(
+                        children: [
+                          GhostButton(
+                            label: l.t('operations'),
+                            icon: Icons.auto_fix_high_rounded,
+                            onTap: _saving ? null : () => _openOps(context),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: PrimaryButton(
+                              label: changed == 0
+                                  ? l.t('done')
+                                  : l.n(changed, 'saveOne', 'saveN'),
+                              icon: Icons.check_rounded,
+                              busy: _saving,
+                              onTap: _save,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
             ),
           ),
         ),
@@ -786,7 +803,10 @@ class _BatchScreenState extends State<BatchScreen> {
         ),
       );
       if (def.phone) {
-        content = Directionality(textDirection: TextDirection.ltr, child: content);
+        content = Directionality(
+          textDirection: TextDirection.ltr,
+          child: content,
+        );
       }
     } else {
       final v = _value(r, c);
@@ -822,7 +842,9 @@ class _BatchScreenState extends State<BatchScreen> {
             border: Border.all(
               color: active || live
                   ? p.accent
-                  : (changed ? p.accent.withValues(alpha: 0.35) : Colors.transparent),
+                  : (changed
+                        ? p.accent.withValues(alpha: 0.35)
+                        : Colors.transparent),
               width: live ? 1.8 : 1.1,
             ),
           ),
@@ -1083,7 +1105,10 @@ class _OpDialogState extends State<_OpDialog> {
         BlankField.name => p.name.isEmpty ? '—' : p.name,
         BlankField.company => p.org.isEmpty ? '—' : p.org,
         BlankField.note => p.note.isEmpty ? '—' : p.note,
-        BlankField.both => [p.name, p.org].where((s) => s.isNotEmpty).join(' · '),
+        BlankField.both => [
+          p.name,
+          p.org,
+        ].where((s) => s.isNotEmpty).join(' · '),
       };
     }
     return p.name.isEmpty ? '—' : p.name;
@@ -1363,7 +1388,6 @@ class _OpDialogState extends State<_OpDialog> {
     );
   }
 }
-
 
 class _NextCellIntent extends Intent {
   const _NextCellIntent();

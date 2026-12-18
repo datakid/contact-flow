@@ -125,7 +125,9 @@ class _Settings extends StatelessWidget {
             value: s.phoneOn,
             onChanged: (v) async {
               await s.setPhoneModule(v);
-              if (!v && context.mounted) toast(context, l.t('phoneModuleIntro'));
+              if (!v && context.mounted) {
+                toast(context, l.t('phoneModuleIntro'));
+              }
             },
           ),
           if (s.callsSupported)

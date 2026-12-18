@@ -153,9 +153,10 @@ class _WorkspaceRootState extends State<WorkspaceRoot>
           tabCalls => CallsScreen(key: const ValueKey('calls'), onTab: go),
           tabTags => const TagsScreen(key: ValueKey('tags')),
           tabFiles => HomeScreen(key: const ValueKey('files'), onTab: go),
-          _ => app.phoneOn
-              ? PhoneHome(key: const ValueKey('phone'), onTab: go)
-              : HomeScreen(key: const ValueKey('files'), onTab: go),
+          _ =>
+            app.phoneOn
+                ? PhoneHome(key: const ValueKey('phone'), onTab: go)
+                : HomeScreen(key: const ValueKey('files'), onTab: go),
         },
       ),
       bottomNavigationBar: keyboard
@@ -228,10 +229,7 @@ class _TabStackState extends State<TabStack>
                 child: SlideTransition(
                   position: t == widget.tab && !reduce
                       ? Tween<Offset>(
-                          begin: Offset(
-                            (t >= _order ? 1 : -1) * 0.035,
-                            0.012,
-                          ),
+                          begin: Offset((t >= _order ? 1 : -1) * 0.035, 0.012),
                           end: Offset.zero,
                         ).animate(_curve)
                       : const AlwaysStoppedAnimation(Offset.zero),

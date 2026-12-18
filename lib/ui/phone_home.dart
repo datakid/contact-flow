@@ -963,7 +963,8 @@ class _PhoneHomeState extends State<PhoneHome> {
                           RoundIcon(
                             icon: Icons.forum_outlined,
                             tooltip: l.t('message'),
-                            onTap: () => startCompose(context, book.selectedPeople),
+                            onTap: () =>
+                                startCompose(context, book.selectedPeople),
                           ),
                           const SizedBox(width: 10),
                           Expanded(

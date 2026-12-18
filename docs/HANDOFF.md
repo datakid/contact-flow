@@ -25,7 +25,7 @@ The GitHub token used to push these branches could not write workflow files, so 
 2. `dart format .` and commit it alone (task 0.2). Many new files were formatted by hand and have lines over 80 columns.
 3. `flutter analyze --fatal-infos`. Expect a handful of findings: unnecessary or unused imports, long lines, a few type errors from code that was never compiled.
 4. `flutter test --exclude-tags "perf || golden"`. Fix failures one at a time, each with its own commit.
-5. `flutter test --tags perf`, then `flutter build apk --debug --flavor lite`, `flutter build apk --debug --flavor full --dart-define=CALLS=true` (the first compile of the Kotlin in MainActivity.kt, the flavor sources and CallsReader.kt), `tool/check_permissions.sh`, and `flutter build web`. Every Android build and run now needs a flavor.
+5. `flutter test --tags perf`, then `flutter build apk --debug`, `tool/check_permissions.sh build/app/outputs/flutter-apk/app-debug.apk`, and `flutter build web --release`. Since 4.0.0 there is one flavorless build; the lite/full split was removed.
 6. Fill in the baseline in docs/STATUS.md (task 0.1) with real output, then replace each UNVERIFIED line with FIXED or NOT REPRODUCED and paste the verify.sh result.
 
 ## Most likely to need fixing
