@@ -1,0 +1,7 @@
+4.0.0 — one app, your modules
+• One app: the Lite and Full split is gone
+• Settings → Modules: switch Phone contacts and Call log on or off
+• Call log is off by default and asks for permission only when you turn it on
+• Batch table rebuilt: pick rows by number, Tab between cells, Clear a field
+• Bulk actions grouped; tabs slide in the direction you move
+• Same files, same data, no internet
