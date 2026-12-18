@@ -13,22 +13,30 @@ import 'home.dart';
 import 'import_issues.dart';
 import 'import_sheet.dart';
 import 'phone_home.dart';
-import '../services/edition.dart';
 import 'calls_screen.dart';
 import '../tags/tag_book.dart';
 import 'tags_screen.dart';
 import 'theme.dart';
 import 'workspace.dart';
 
-int effectiveTab(AppState app, PhoneBook book, {bool tags = false}) {
+int effectiveTab(
+  AppState app,
+  PhoneBook book, {
+  bool tags = false,
+  bool? calls,
+  bool? phone,
+}) {
+  final phoneOn = phone ?? app.phoneOn;
+  int fallback() => phoneOn ? tabContacts : tabFiles;
   if (app.tab >= 0) {
     final t = app.tab;
-    if (t == tabCalls && !callsBuild) return tabContacts;
-    if (t == tabTags && !tags) return tabContacts;
+    if (t == tabContacts && !phoneOn) return tabFiles;
+    if (t == tabCalls && !(calls ?? app.callsOn)) return fallback();
+    if (t == tabTags && !tags) return fallback();
     return t;
   }
-  if (book.granted) return tabContacts;
-  return app.people.isEmpty ? tabContacts : tabFiles;
+  if (phoneOn && book.granted) return tabContacts;
+  return app.people.isEmpty ? fallback() : tabFiles;
 }
 
 class WorkspaceRoot extends StatefulWidget {
@@ -128,7 +136,13 @@ class _WorkspaceRootState extends State<WorkspaceRoot>
       context.watch<TagBook>();
       hasTags = true;
     } catch (_) {}
-    final tab = effectiveTab(app, book, tags: hasTags);
+    final tab = effectiveTab(
+      app,
+      book,
+      tags: hasTags,
+      calls: app.callsOn,
+      phone: app.phoneOn,
+    );
     void go(int t) => app.setTab(t);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
@@ -139,12 +153,20 @@ class _WorkspaceRootState extends State<WorkspaceRoot>
           tabCalls => CallsScreen(key: const ValueKey('calls'), onTab: go),
           tabTags => const TagsScreen(key: ValueKey('tags')),
           tabFiles => HomeScreen(key: const ValueKey('files'), onTab: go),
-          _ => PhoneHome(key: const ValueKey('phone'), onTab: go),
+          _ => app.phoneOn
+              ? PhoneHome(key: const ValueKey('phone'), onTab: go)
+              : HomeScreen(key: const ValueKey('files'), onTab: go),
         },
       ),
       bottomNavigationBar: keyboard
           ? null
-          : AppNavBar(tab: tab, tags: hasTags, onChanged: go),
+          : AppNavBar(
+              tab: tab,
+              tags: hasTags,
+              calls: app.callsOn,
+              phone: app.phoneOn,
+              onChanged: go,
+            ),
     );
   }
 }
@@ -166,15 +188,19 @@ class _TabStackState extends State<TabStack>
     duration: AppMotion.base,
     value: 1,
   );
-  late final Animation<double> _opacity = CurvedAnimation(
+  late final Animation<double> _curve = CurvedAnimation(
     parent: _fade,
     curve: AppMotion.curve,
   );
+  int _order = 0;
 
   @override
   void didUpdateWidget(TabStack old) {
     super.didUpdateWidget(old);
-    if (old.tab != widget.tab) _fade.forward(from: 0);
+    if (old.tab != widget.tab) {
+      _order = widget.tab;
+      _fade.forward(from: 0);
+    }
   }
 
   @override
@@ -187,6 +213,7 @@ class _TabStackState extends State<TabStack>
   Widget build(BuildContext context) {
     _seen.add(widget.tab);
     final order = _seen.toList()..sort();
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -197,8 +224,19 @@ class _TabStackState extends State<TabStack>
             child: TickerMode(
               enabled: t == widget.tab,
               child: FadeTransition(
-                opacity: t == widget.tab ? _opacity : kAlwaysCompleteAnimation,
-                child: widget.builder(t),
+                opacity: t == widget.tab ? _curve : kAlwaysCompleteAnimation,
+                child: SlideTransition(
+                  position: t == widget.tab && !reduce
+                      ? Tween<Offset>(
+                          begin: Offset(
+                            (t >= _order ? 1 : -1) * 0.035,
+                            0.012,
+                          ),
+                          end: Offset.zero,
+                        ).animate(_curve)
+                      : const AlwaysStoppedAnimation(Offset.zero),
+                  child: widget.builder(t),
+                ),
               ),
             ),
           ),

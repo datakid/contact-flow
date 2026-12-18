@@ -867,46 +867,117 @@ class _PhoneHomeState extends State<PhoneHome> {
           padding: EdgeInsets.fromLTRB(20, 28, 20, 16 + bottom),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 280),
+            switchInCurve: AppMotion.curve,
+            switchOutCurve: AppMotion.curve,
+            transitionBuilder: (child, a) => FadeTransition(
+              opacity: a,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.12),
+                  end: Offset.zero,
+                ).animate(a),
+                child: child,
+              ),
+            ),
             child: sel > 0
-                ? Row(
+                ? Column(
                     key: const ValueKey('sel'),
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      RoundIcon(
-                        icon: Icons.close_rounded,
-                        tooltip: l.t('clearSel'),
-                        onTap: book.clearSelection,
-                      ),
-                      const SizedBox(width: 10),
-                      RoundIcon(
-                        key: const ValueKey('bulkDelete'),
-                        icon: Icons.delete_outline_rounded,
-                        tooltip: l.t('delete'),
-                        onTap: () async {
-                          final r = await applyChanges(
-                            context,
-                            Planner.delete(book.selectedPeople),
-                            review: false,
-                          );
-                          if (r != null) book.clearSelection();
-                        },
-                      ),
-                      const SizedBox(width: 10),
-                      RoundIcon(
-                        icon: Icons.forum_outlined,
-                        tooltip: l.t('message'),
-                        onTap: () => startCompose(context, book.selectedPeople),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: PrimaryButton(
-                          key: const ValueKey('bulkMore'),
-                          label: l.t('actionsN', {'n': sel}),
-                          icon: Icons.more_horiz_rounded,
-                          onTap: () => openSelectionActions(
-                            context,
-                            book.selectedPeople,
-                          ),
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 6,
+                          bottom: 8,
                         ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l.t('actionsN', {'n': sel}),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.accentText,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              key: const ValueKey('bulkSelectAll'),
+                              onPressed: () {
+                                final list = book.visible;
+                                final all =
+                                    list.isNotEmpty &&
+                                    list.every(
+                                      (x) => book.selected.contains(x.id),
+                                    );
+                                HapticFeedback.selectionClick();
+                                if (all) {
+                                  book.deselect(list);
+                                } else {
+                                  book.selectAll(list);
+                                }
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: p.inkSoft,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: Text(
+                                book.visible.isNotEmpty &&
+                                        book.visible.every(
+                                          (x) => book.selected.contains(x.id),
+                                        )
+                                    ? l.t('clearSel')
+                                    : l.t('selectAll'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          RoundIcon(
+                            icon: Icons.close_rounded,
+                            tooltip: l.t('clearSel'),
+                            onTap: book.clearSelection,
+                          ),
+                          const SizedBox(width: 10),
+                          RoundIcon(
+                            key: const ValueKey('bulkDelete'),
+                            icon: Icons.delete_outline_rounded,
+                            tooltip: l.t('delete'),
+                            onTap: () async {
+                              final r = await applyChanges(
+                                context,
+                                Planner.delete(book.selectedPeople),
+                                review: false,
+                              );
+                              if (r != null) book.clearSelection();
+                            },
+                          ),
+                          const SizedBox(width: 10),
+                          RoundIcon(
+                            icon: Icons.forum_outlined,
+                            tooltip: l.t('message'),
+                            onTap: () => startCompose(context, book.selectedPeople),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: PrimaryButton(
+                              key: const ValueKey('bulkMore'),
+                              label: l.t('actionsN', {'n': sel}),
+                              icon: Icons.more_horiz_rounded,
+                              onTap: () => openSelectionActions(
+                                context,
+                                book.selectedPeople,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   )

@@ -35,7 +35,23 @@ Future<void> openBatchEditor(
   );
 }
 
-enum _Col { name, phone1, phone2, company }
+enum _Col { name, phone1, phone2, company, note }
+
+class _ColDef {
+  final _Col col;
+  final double width;
+  final bool phone;
+  const _ColDef(this.col, this.width, {this.phone = false});
+}
+
+const _numW = 44.0;
+const _rowH = 52.0;
+const _headH = 42.0;
+const _colName = _ColDef(_Col.name, 178);
+const _colPhone1 = _ColDef(_Col.phone1, 156, phone: true);
+const _colPhone2 = _ColDef(_Col.phone2, 156, phone: true);
+const _colCompany = _ColDef(_Col.company, 138);
+const _colNote = _ColDef(_Col.note, 178);
 
 class BatchScreen extends StatefulWidget {
   final List<Person> people;
@@ -52,44 +68,46 @@ class _BatchScreenState extends State<BatchScreen> {
   };
   late List<Person> _rows = widget.people.map(clonePerson).toList();
   final List<List<Person>> _history = [];
+  final Set<String> _picked = {};
   final _hScroll = ScrollController();
+  final _vScroll = ScrollController();
   final _cell = TextEditingController();
-  final _cellFocus = FocusNode();
-  (String, _Col)? _editing;
+  final _focus = FocusNode();
+  (String, _Col)? _active;
+  bool _live = false;
   bool _saving = false;
-
-  static const _w = {
-    _Col.name: 190.0,
-    _Col.phone1: 168.0,
-    _Col.phone2: 168.0,
-    _Col.company: 150.0,
-  };
-  static const _numW = 46.0;
-  static const _rowH = 52.0;
 
   @override
   void initState() {
     super.initState();
-    _cellFocus.addListener(() {
-      if (!_cellFocus.hasFocus && mounted) _commitCell();
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _live && mounted) _commitCell();
     });
   }
 
   @override
   void dispose() {
     _hScroll.dispose();
+    _vScroll.dispose();
     _cell.dispose();
-    _cellFocus.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  bool get _showPhone2 => _rows.any((p) => p.phones.length > 1);
+  bool get _showPhone2 =>
+      _rows.any((p) => p.phones.length > 1) ||
+      widget.people.any((p) => p.phones.length > 1);
 
-  List<_Col> get _cols => [
-    _Col.name,
-    _Col.phone1,
-    if (_showPhone2) _Col.phone2,
-    _Col.company,
+  bool get _showNote =>
+      _rows.any((p) => p.note.isNotEmpty) ||
+      widget.people.any((p) => p.note.isNotEmpty);
+
+  List<_ColDef> get _cols => [
+    _colName,
+    _colPhone1,
+    if (_showPhone2) _colPhone2,
+    _colCompany,
+    if (_showNote) _colNote,
   ];
 
   List<Person> get _changed => [
@@ -97,15 +115,20 @@ class _BatchScreenState extends State<BatchScreen> {
       if (!samePerson(_orig[r.id]!, r)) r,
   ];
 
+  List<Person> get _targets => _picked.isEmpty
+      ? _rows
+      : [for (final r in _rows) if (_picked.contains(r.id)) r];
+
   void _snapshot() {
     _history.add(_rows.map(clonePerson).toList());
-    if (_history.length > 40) _history.removeAt(0);
+    if (_history.length > 60) _history.removeAt(0);
   }
 
   void _undo() {
     if (_history.isEmpty) return;
     HapticFeedback.selectionClick();
-    _cancelCell();
+    _live = false;
+    _focus.unfocus();
     setState(() => _rows = _history.removeLast());
   }
 
@@ -114,84 +137,141 @@ class _BatchScreenState extends State<BatchScreen> {
     _Col.phone1 => p.phones.isNotEmpty ? p.phones[0].number : '',
     _Col.phone2 => p.phones.length > 1 ? p.phones[1].number : '',
     _Col.company => p.org,
+    _Col.note => p.note,
   };
+
+  void _write(Person p, _Col c, String v) {
+    switch (c) {
+      case _Col.name:
+        p.name = v;
+      case _Col.company:
+        p.org = v;
+      case _Col.note:
+        p.note = v;
+      case _Col.phone1:
+      case _Col.phone2:
+        final k = c == _Col.phone1 ? 0 : 1;
+        if (v.isEmpty) {
+          if (k < p.phones.length) p.phones.removeAt(k);
+        } else if (k < p.phones.length) {
+          p.phones[k] = PhoneEntry(v, p.phones[k].label);
+        } else {
+          p.phones.add(PhoneEntry(v));
+        }
+    }
+  }
 
   bool _cellChanged(Person p, _Col c) {
     final o = _orig[p.id];
     return o != null && _value(o, c) != _value(p, c);
   }
 
-  void _startEdit(Person p, _Col c) {
-    _commitCell();
+  int _indexOf(String id) => _rows.indexWhere((r) => r.id == id);
+
+  void _startEdit(String id, _Col c) {
+    if (_live) _commitCell();
+    final i = _indexOf(id);
+    if (i < 0) return;
+    final row = _rows[i];
     setState(() {
-      _editing = (p.id, c);
-      _cell.text = _value(p, c);
+      _active = (id, c);
+      _live = true;
+      _cell.text = _value(row, c);
       _cell.selection = TextSelection(
         baseOffset: 0,
         extentOffset: _cell.text.length,
       );
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _cellFocus.requestFocus();
+      if (mounted && _active == (id, c)) _focus.requestFocus();
     });
   }
 
-  void _cancelCell() {
-    if (_editing == null) return;
-    setState(() => _editing = null);
-  }
-
   void _commitCell() {
-    final e = _editing;
-    if (e == null) return;
-    _editing = null;
-    final i = _rows.indexWhere((r) => r.id == e.$1);
+    final a = _active;
+    if (a == null || !_live) {
+      if (_live) setState(() => _live = false);
+      return;
+    }
+    final i = _indexOf(a.$1);
     if (i < 0) {
-      setState(() {});
+      setState(() => _live = false);
       return;
     }
     final row = _rows[i];
     final v = _cell.text.trim();
-    if (v == _value(row, e.$2)) {
-      setState(() {});
+    if (v == _value(row, a.$2)) {
+      setState(() => _live = false);
       return;
     }
     _snapshot();
     final next = clonePerson(row);
-    switch (e.$2) {
-      case _Col.name:
-        next.name = v;
-      case _Col.company:
-        next.org = v;
-      case _Col.phone1:
-      case _Col.phone2:
-        final k = e.$2 == _Col.phone1 ? 0 : 1;
-        if (v.isEmpty) {
-          if (k < next.phones.length) next.phones.removeAt(k);
-        } else if (k < next.phones.length) {
-          next.phones[k] = PhoneEntry(v, next.phones[k].label);
-        } else {
-          next.phones.add(PhoneEntry(v));
-        }
-    }
-    setState(() => _rows[i] = next);
+    _write(next, a.$2, v);
+    setState(() {
+      _live = false;
+      _rows[i] = next;
+    });
   }
 
-  void _nextRow() {
-    final e = _editing;
-    if (e == null) return;
-    final i = _rows.indexWhere((r) => r.id == e.$1);
+  void _submit() {
+    final a = _active;
+    if (a == null) return;
     _commitCell();
-    if (i >= 0 && i + 1 < _rows.length) {
-      _startEdit(_rows[i + 1], e.$2);
-    } else {
-      _cellFocus.unfocus();
+    if (a.$2 == _Col.name) {
+      _focus.unfocus();
+      return;
     }
+    final i = _indexOf(a.$1);
+    if (i >= 0 && i + 1 < _rows.length) {
+      _startEdit(_rows[i + 1].id, a.$2);
+    } else {
+      _focus.unfocus();
+    }
+  }
+
+  void _toggleRow(String id) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (!_picked.remove(id)) _picked.add(id);
+    });
+  }
+
+  void _pickRow(String id) {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      if (_picked.length == 1 && _picked.contains(id)) {
+        _picked.clear();
+      } else {
+        _picked
+          ..clear()
+          ..add(id);
+      }
+    });
+  }
+
+  void _pickAll() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_picked.length == _rows.length) {
+        _picked.clear();
+      } else {
+        _picked
+          ..clear()
+          ..addAll(_rows.map((r) => r.id));
+      }
+    });
+  }
+
+  void _clearPicked() {
+    if (_picked.isEmpty) return;
+    HapticFeedback.selectionClick();
+    setState(_picked.clear);
   }
 
   Future<void> _applyOp(BatchOp op) async {
     _commitCell();
-    final res = BatchOp.run(op, _rows);
+    _focus.unfocus();
+    final res = BatchOp.run(op, _targets);
     if (res.isEmpty) {
       toast(context, L.of(context).t('noChanges'));
       return;
@@ -207,6 +287,7 @@ class _BatchScreenState extends State<BatchScreen> {
 
   Future<void> _save() async {
     _commitCell();
+    _focus.unfocus();
     final l = L.of(context);
     final s = context.read<AppState>();
     final changed = _changed;
@@ -276,32 +357,89 @@ class _BatchScreenState extends State<BatchScreen> {
     return ok ?? false;
   }
 
+  Future<void> _leave() async {
+    final nav = Navigator.of(context);
+    if (await _confirmDiscard()) nav.pop();
+  }
+
+  void _openOps(BuildContext context) {
+    _commitCell();
+    _focus.unfocus();
+    final picked = _picked.length;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => _OpsSheet(
+        rows: _targets,
+        scoped: picked > 0,
+        onApply: (op) {
+          Navigator.pop(c);
+          _applyOp(op);
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final p = context.pal;
     final changed = _changed.length;
     final cols = _cols;
-    final width = _numW + cols.fold<double>(0, (a, c) => a + _w[c]!);
+    final width = _numW + cols.fold<double>(0, (a, c) => a + c.width);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (did, _) async {
         if (did) return;
-        final nav = Navigator.of(context);
-        if (await _confirmDiscard()) nav.pop();
+        await _leave();
       },
-      child: Scaffold(
-        appBar: AppBar(
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.tab): _NextCellIntent(),
+          SingleActivator(LogicalKeyboardKey.tab, shift: true):
+              _PrevCellIntent(),
+          SingleActivator(LogicalKeyboardKey.escape): _LeaveCellIntent(),
+        },
+        child: Actions(
+          actions: {
+            _NextCellIntent: CallbackAction<_NextCellIntent>(
+              onInvoke: (_) {
+                _submitFocusOnly();
+                return null;
+              },
+            ),
+            _PrevCellIntent: CallbackAction<_PrevCellIntent>(
+              onInvoke: (_) {
+                _step(-1);
+                return null;
+              },
+            ),
+            _LeaveCellIntent: CallbackAction<_LeaveCellIntent>(
+              onInvoke: (_) {
+                _commitCell();
+                _focus.unfocus();
+                return null;
+              },
+            ),
+          },
+          child: Focus(
+            focusNode: FocusNode(skipTraversal: true),
+            child: Scaffold(
+              appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.close_rounded),
-            onPressed: () async {
-              final nav = Navigator.of(context);
-              if (await _confirmDiscard()) nav.pop();
-            },
+            onPressed: _leave,
           ),
-          title: Text(
-            l.t('batchEdit'),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+          title: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: Text(
+              _picked.isEmpty
+                  ? l.t('batchEdit')
+                  : l.n(_picked.length, 'rowsOne', 'rowsN'),
+              key: ValueKey(_picked.isEmpty),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+            ),
           ),
           centerTitle: true,
           actions: [
@@ -318,38 +456,60 @@ class _BatchScreenState extends State<BatchScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 6),
                 child: Row(
                   children: [
-                    Text(
-                      l.n(_rows.length, 'contacts_one', 'contacts_many'),
-                      style: TextStyle(
-                        color: p.ink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                    Expanded(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l.n(_rows.length, 'contacts_one', 'contacts_many'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: p.ink,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              child: changed == 0
+                                  ? Text(
+                                      l.t('tapCell'),
+                                      key: const ValueKey('hint'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: p.inkFaint,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    )
+                                  : Tag(
+                                      l.t('changedN', {'n': changed}),
+                                      key: ValueKey(changed),
+                                      color: p.accentText,
+                                    ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: changed == 0
-                            ? Text(
-                                l.t('tapCell'),
-                                key: const ValueKey('hint'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: p.inkFaint,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              )
-                            : Tag(
-                                l.t('changedN', {'n': changed}),
-                                key: ValueKey(changed),
-                                color: p.accentText,
-                              ),
+                    TextButton(
+                      key: const ValueKey('batch-pick-all'),
+                      onPressed: _rows.isEmpty ? null : _pickAll,
+                      style: TextButton.styleFrom(foregroundColor: p.accentText),
+                      child: Text(
+                        _picked.length == _rows.length && _rows.isNotEmpty
+                            ? l.t('clearSel')
+                            : l.t('selectAll'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -376,6 +536,7 @@ class _BatchScreenState extends State<BatchScreen> {
                             _header(l, p, cols),
                             Expanded(
                               child: ListView.builder(
+                                controller: _vScroll,
                                 itemCount: _rows.length,
                                 itemExtent: _rowH,
                                 keyboardDismissBehavior:
@@ -391,8 +552,53 @@ class _BatchScreenState extends State<BatchScreen> {
                   ),
                 ),
               ),
+              AnimatedSize(
+                duration: AppMotion.base,
+                curve: AppMotion.curve,
+                alignment: AlignmentDirectional.bottomEnd,
+                child: _picked.isEmpty
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 10, 12, 0),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.table_rows_rounded,
+                              size: 16,
+                              color: p.accentText,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l.n(_picked.length, 'rowsOne', 'rowsN'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.accentText,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              key: const ValueKey('batch-clear-pick'),
+                              onPressed: _clearPicked,
+                              style: TextButton.styleFrom(
+                                foregroundColor: p.inkSoft,
+                              ),
+                              child: Text(
+                                l.t('clearSel'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
               Container(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
                 child: Row(
                   children: [
                     GhostButton(
@@ -417,20 +623,54 @@ class _BatchScreenState extends State<BatchScreen> {
             ],
           ),
         ),
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _header(L l, Palette p, List<_Col> cols) {
-    String title(_Col c) => switch (c) {
-      _Col.name => l.t('name'),
-      _Col.phone1 => l.t('phone'),
-      _Col.phone2 => '${l.t('phone')} 2',
-      _Col.company => l.t('company'),
-    };
+  void _submitFocusOnly() {
+    final a = _active;
+    if (a == null) return;
+    _commitCell();
+    final cols = _cols.map((c) => c.col).toList();
+    final at = cols.indexOf(a.$2);
+    final i = _indexOf(a.$1);
+    if (i < 0) return;
+    if (at >= 0 && at + 1 < cols.length) {
+      _startEdit(_rows[i].id, cols[at + 1]);
+    } else if (i + 1 < _rows.length) {
+      _startEdit(_rows[i + 1].id, cols.first);
+    } else {
+      _focus.unfocus();
+    }
+  }
+
+  void _step(int dir) {
+    final a = _active;
+    if (a == null) return;
+    _commitCell();
+    final cols = _cols.map((c) => c.col).toList();
+    final at = cols.indexOf(a.$2) + dir;
+    final i = _indexOf(a.$1);
+    if (i < 0 || at < 0 || at >= cols.length) return;
+    _startEdit(_rows[i].id, cols[at]);
+  }
+
+  String _title(L l, _Col c) => switch (c) {
+    _Col.name => l.t('name'),
+    _Col.phone1 => l.t('phone'),
+    _Col.phone2 => '${l.t('phone')} 2',
+    _Col.company => l.t('company'),
+    _Col.note => l.t('note'),
+  };
+
+  Widget _header(L l, Palette p, List<_ColDef> cols) {
     return Container(
-      height: 40,
+      height: _headH,
       decoration: BoxDecoration(
+        color: p.paper,
         border: Border(bottom: BorderSide(color: p.hairline)),
       ),
       child: Row(
@@ -441,10 +681,18 @@ class _BatchScreenState extends State<BatchScreen> {
           ),
           for (final c in cols)
             SizedBox(
-              width: _w[c],
+              width: c.width,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(title(c).toUpperCase(), style: AppText.label(p)),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    _title(l, c.col).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.label(p),
+                  ),
+                ),
               ),
             ),
         ],
@@ -452,65 +700,93 @@ class _BatchScreenState extends State<BatchScreen> {
     );
   }
 
-  Widget _row(Palette p, int i, List<_Col> cols) {
+  Widget _row(Palette p, int i, List<_ColDef> cols) {
     final r = _rows[i];
+    final picked = _picked.contains(r.id);
     return Container(
       decoration: BoxDecoration(
+        color: picked ? p.accentSoft.withValues(alpha: 0.45) : null,
         border: Border(
           bottom: BorderSide(color: p.hairline.withValues(alpha: 0.7)),
         ),
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: _numW,
-            child: Center(
-              child: Text(
-                '${i + 1}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: p.inkFaint,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ),
+          _rowNumber(p, i, r, picked),
           for (final c in cols) _cellWidget(p, r, c),
         ],
       ),
     );
   }
 
-  Widget _cellWidget(Palette p, Person r, _Col c) {
-    final editing = _editing?.$1 == r.id && _editing?.$2 == c;
+  Widget _rowNumber(Palette p, int i, Person r, bool picked) {
+    final style = TextStyle(
+      fontSize: 12,
+      color: picked ? p.accentText : p.inkFaint,
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('rownum-$i'),
+        onTap: () => _toggleRow(r.id),
+        onLongPress: () => _pickAll(),
+        splashColor: p.accent.withValues(alpha: 0.12),
+        highlightColor: p.accent.withValues(alpha: 0.06),
+        child: SizedBox(
+          width: _numW,
+          height: _rowH,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: AppMotion.fast,
+              child: picked
+                  ? Icon(
+                      Icons.check_rounded,
+                      key: const ValueKey('pick'),
+                      size: 16,
+                      color: p.accentText,
+                    )
+                  : Text('${i + 1}', key: ValueKey('n$i'), style: style),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cellWidget(Palette p, Person r, _ColDef def) {
+    final c = def.col;
+    final live = _live && _active == (r.id, c);
+    final active = _active == (r.id, c);
     final changed = _cellChanged(r, c);
-    final isPhone = c == _Col.phone1 || c == _Col.phone2;
     final style = TextStyle(
       fontSize: 14.5,
       fontWeight: c == _Col.name ? FontWeight.w700 : FontWeight.w600,
-      color: c == _Col.company ? p.inkSoft : p.ink,
-      fontFeatures: isPhone ? const [FontFeature.tabularFigures()] : null,
+      color: c == _Col.company || c == _Col.note ? p.inkSoft : p.ink,
+      fontFeatures: def.phone ? const [FontFeature.tabularFigures()] : null,
     );
     Widget content;
-    if (editing) {
+    if (live) {
       content = TextField(
         controller: _cell,
-        focusNode: _cellFocus,
+        focusNode: _focus,
         style: style,
-        keyboardType: isPhone ? TextInputType.phone : TextInputType.text,
+        maxLines: 1,
+        keyboardType: def.phone ? TextInputType.phone : TextInputType.text,
         textInputAction: TextInputAction.next,
-        onSubmitted: (_) => _nextRow(),
+        onSubmitted: (_) => _submit(),
+        onTap: () => _cell.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _cell.text.length,
+        ),
         decoration: const InputDecoration(
           isCollapsed: true,
           border: InputBorder.none,
         ),
       );
-      if (isPhone) {
-        content = Directionality(
-          textDirection: TextDirection.ltr,
-          child: content,
-        );
+      if (def.phone) {
+        content = Directionality(textDirection: TextDirection.ltr, child: content);
       }
     } else {
       final v = _value(r, c);
@@ -518,45 +794,40 @@ class _BatchScreenState extends State<BatchScreen> {
         v.isEmpty ? '—' : v,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        textDirection: isPhone ? TextDirection.ltr : null,
+        textDirection: def.phone ? TextDirection.ltr : null,
         style: v.isEmpty ? style.copyWith(color: p.hairline) : style,
       );
     }
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: editing ? null : () => _startEdit(r, c),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: _w[c],
-        height: _rowH,
-        alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: editing
-              ? p.paper
-              : changed
-              ? p.accentSoft.withValues(alpha: 0.6)
-              : Colors.transparent,
-          border: editing ? Border.all(color: p.accent, width: 1.6) : null,
+    final bg = live
+        ? p.paper
+        : changed
+        ? p.accentSoft.withValues(alpha: 0.6)
+        : Colors.transparent;
+    return Material(
+      color: bg,
+      child: InkWell(
+        key: ValueKey('cell-${r.id}-${c.name}'),
+        onTap: live ? null : () => _startEdit(r.id, c),
+        onLongPress: () => _pickRow(r.id),
+        splashColor: p.accent.withValues(alpha: 0.12),
+        highlightColor: p.accent.withValues(alpha: 0.05),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.curve,
+          width: def.width,
+          height: _rowH,
+          alignment: AlignmentDirectional.centerStart,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: active || live
+                  ? p.accent
+                  : (changed ? p.accent.withValues(alpha: 0.35) : Colors.transparent),
+              width: live ? 1.8 : 1.1,
+            ),
+          ),
+          child: content,
         ),
-        child: content,
-      ),
-    );
-  }
-
-  void _openOps(BuildContext context) {
-    _commitCell();
-    _cellFocus.unfocus();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (c) => _OpsSheet(
-        rows: _rows,
-        onApply: (op) {
-          Navigator.pop(c);
-          _applyOp(op);
-        },
       ),
     );
   }
@@ -587,13 +858,28 @@ const _ops = [
   _OpDef('opDedupeNums', Icons.filter_1_rounded, 'grpNumbers'),
   _OpDef('opLabel', Icons.label_outline_rounded, 'grpNumbers'),
   _OpDef('opCompany', Icons.business_rounded, 'grpOther'),
+  _OpDef('opClearField', Icons.backspace_outlined, 'grpOther'),
   _OpDef('opNote', Icons.sticky_note_2_outlined, 'grpOther'),
 ];
 
-class _OpsSheet extends StatelessWidget {
+const _groups = ['grpNames', 'grpAliases', 'grpNumbers', 'grpOther'];
+
+class _OpsSheet extends StatefulWidget {
   final List<Person> rows;
+  final bool scoped;
   final void Function(BatchOp) onApply;
-  const _OpsSheet({required this.rows, required this.onApply});
+  const _OpsSheet({
+    required this.rows,
+    required this.onApply,
+    this.scoped = false,
+  });
+
+  @override
+  State<_OpsSheet> createState() => _OpsSheetState();
+}
+
+class _OpsSheetState extends State<_OpsSheet> {
+  String? _only;
 
   @override
   Widget build(BuildContext context) {
@@ -601,11 +887,12 @@ class _OpsSheet extends StatelessWidget {
     final p = context.pal;
     final groups = <String, List<_OpDef>>{};
     for (final o in _ops) {
+      if (_only != null && o.group != _only) continue;
       (groups[o.group] ??= []).add(o);
     }
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.75,
+      initialChildSize: _only == null ? 0.8 : 0.66,
       maxChildSize: 0.95,
       minChildSize: 0.4,
       builder: (c, scroll) => ListView(
@@ -622,8 +909,32 @@ class _OpsSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
             child: Text(
-              l.t('opsSub', {'n': rows.length}),
+              widget.scoped
+                  ? l.n(widget.rows.length, 'rowsOne', 'rowsN')
+                  : l.t('opsSub', {'n': widget.rows.length}),
               style: TextStyle(color: p.inkSoft, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Pill(
+                  key: const ValueKey('ops-all'),
+                  label: l.t('all'),
+                  active: _only == null,
+                  onTap: () => setState(() => _only = null),
+                ),
+                for (final g in _groups)
+                  Pill(
+                    key: ValueKey('ops-$g'),
+                    label: l.t(g),
+                    active: _only == g,
+                    onTap: () => setState(() => _only = g),
+                  ),
+              ],
             ),
           ),
           for (final g in groups.entries) ...[
@@ -656,9 +967,9 @@ class _OpsSheet extends StatelessWidget {
                 onTap: () async {
                   final op = await showDialog<BatchOp>(
                     context: context,
-                    builder: (_) => _OpDialog(kind: o.key, rows: rows),
+                    builder: (_) => _OpDialog(kind: o.key, rows: widget.rows),
                   );
-                  if (op != null) onApply(op);
+                  if (op != null) widget.onApply(op);
                 },
               ),
           ],
@@ -683,6 +994,7 @@ class _OpDialogState extends State<_OpDialog> {
   bool _flag = false;
   CaseMode _case = CaseMode.title;
   NumFormat _fmt = NumFormat.e164;
+  BlankField _blank = BlankField.name;
   String _label = 'mobile';
 
   @override
@@ -730,6 +1042,7 @@ class _OpDialogState extends State<_OpDialog> {
       'opDedupeNums' => const DedupeNumbers(),
       'opLabel' => LabelNumbers(_label),
       'opCompany' => SetCompany(a, onlyEmpty: _flag),
+      'opClearField' => ClearField(_blank),
       'opNote' => a.trim().isEmpty ? null : SetNote(a, append: _flag),
       _ => null,
     };
@@ -764,6 +1077,14 @@ class _OpDialogState extends State<_OpDialog> {
     }
     if (_numberOp) {
       return p.phones.isEmpty ? '—' : p.phones.map((e) => e.number).join(', ');
+    }
+    if (widget.kind == 'opClearField') {
+      return switch (_blank) {
+        BlankField.name => p.name.isEmpty ? '—' : p.name,
+        BlankField.company => p.org.isEmpty ? '—' : p.org,
+        BlankField.note => p.note.isEmpty ? '—' : p.note,
+        BlankField.both => [p.name, p.org].where((s) => s.isNotEmpty).join(' · '),
+      };
     }
     return p.name.isEmpty ? '—' : p.name;
   }
@@ -940,6 +1261,24 @@ class _OpDialogState extends State<_OpDialog> {
           _field(_a, l.t('company'), hint: l.t('leaveEmptyRemove')),
           _check(l.t('onlyEmpty')),
         ];
+      case 'opClearField':
+        return [
+          _choices(
+            [
+              (BlankField.name, l.t('name')),
+              (BlankField.company, l.t('company')),
+              (BlankField.note, l.t('note')),
+              (BlankField.both, l.t('blankBoth')),
+            ],
+            _blank,
+            (v) => _blank = v,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l.t('opClearFieldSub'),
+            style: TextStyle(fontSize: 12.5, color: p.inkSoft, height: 1.4),
+          ),
+        ];
       case 'opNote':
         return [_field(_a, l.t('note')), _check(l.t('appendNote'))];
       case 'opAddAlias':
@@ -1023,4 +1362,17 @@ class _OpDialogState extends State<_OpDialog> {
       ),
     );
   }
+}
+
+
+class _NextCellIntent extends Intent {
+  const _NextCellIntent();
+}
+
+class _PrevCellIntent extends Intent {
+  const _PrevCellIntent();
+}
+
+class _LeaveCellIntent extends Intent {
+  const _LeaveCellIntent();
 }

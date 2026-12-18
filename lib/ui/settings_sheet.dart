@@ -21,7 +21,7 @@ import 'ignored_sheet.dart';
 import 'tags_screen.dart';
 import 'group_tags_sheet.dart';
 
-const appVersion = '3.0.1';
+const appVersion = '4.0.0';
 
 Future<void> showSettings(BuildContext context) {
   return showModalBottomSheet(
@@ -116,6 +116,32 @@ class _Settings extends StatelessWidget {
               ],
             ),
           ),
+          SectionLabel(l.t('modules')),
+          _SwitchTile(
+            key: const ValueKey('set-phone-module'),
+            icon: Icons.contacts_outlined,
+            label: l.t('phoneModule'),
+            sub: l.t('phoneModuleSub'),
+            value: s.phoneOn,
+            onChanged: (v) async {
+              await s.setPhoneModule(v);
+              if (!v && context.mounted) toast(context, l.t('phoneModuleIntro'));
+            },
+          ),
+          if (s.callsSupported)
+            _SwitchTile(
+              key: const ValueKey('set-calls-module'),
+              icon: Icons.phone_callback_outlined,
+              label: l.t('callsModule'),
+              sub: l.t('callsModuleSub'),
+              value: s.callsOn,
+              onChanged: (v) async {
+                await s.setCallsModule(v);
+                if (v && context.mounted) {
+                  toast(context, l.t('callsModuleIntro'));
+                }
+              },
+            ),
           SectionLabel(l.t('wsPhone')),
           _Action(
             key: const ValueKey('set-history'),
@@ -531,6 +557,40 @@ class _ThemeTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SwitchTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? sub;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _SwitchTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.sub,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      secondary: Icon(icon, color: p.ink),
+      title: Text(
+        label,
+        style: TextStyle(fontWeight: FontWeight.w700, color: p.ink),
+      ),
+      subtitle: sub == null
+          ? null
+          : Text(sub!, style: TextStyle(color: p.inkSoft)),
     );
   }
 }

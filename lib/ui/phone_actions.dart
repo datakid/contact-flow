@@ -42,6 +42,7 @@ class _SheetAction {
   final Future<void> Function() run;
   final bool danger;
   final Key? key;
+  final String? group;
   const _SheetAction(
     this.icon,
     this.label,
@@ -49,8 +50,25 @@ class _SheetAction {
     this.sub,
     this.danger = false,
     this.key,
+    this.group,
   });
 }
+
+Widget _sheetTile(BuildContext c, _SheetAction a, Palette p) => ListTile(
+      key: a.key,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      leading: Icon(a.icon, color: a.danger ? p.accent : p.ink),
+      title: Text(
+        a.label,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: a.danger ? p.accentText : p.ink,
+        ),
+      ),
+      subtitle:
+          a.sub == null ? null : Text(a.sub!, style: TextStyle(color: p.inkSoft)),
+      onTap: () => Navigator.pop(c, a),
+    );
 
 Future<void> _actionSheet(
   BuildContext context,
@@ -58,6 +76,12 @@ Future<void> _actionSheet(
   List<_SheetAction> actions,
 ) async {
   final p = context.pal;
+  final l = L.of(context);
+  final sections = <String, List<_SheetAction>>{};
+  for (final a in actions) {
+    (sections[a.group ?? ''] ??= []).add(a);
+  }
+  final sectioned = sections.length > 1 || sections.keys.first != '';
   final picked = await showModalBottomSheet<_SheetAction>(
     context: context,
     isScrollControlled: true,
@@ -73,23 +97,13 @@ Future<void> _actionSheet(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
             child: Text(title, style: AppText.display(p, size: 32)),
           ),
-          for (final a in actions)
-            ListTile(
-              key: a.key,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: Icon(a.icon, color: a.danger ? p.accent : p.ink),
-              title: Text(
-                a.label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: a.danger ? p.accentText : p.ink,
-                ),
-              ),
-              subtitle: a.sub == null
-                  ? null
-                  : Text(a.sub!, style: TextStyle(color: p.inkSoft)),
-              onTap: () => Navigator.pop(c, a),
-            ),
+          if (!sectioned)
+            for (final a in actions) _sheetTile(c, a, p)
+          else
+            for (final s in sections.entries) ...[
+              if (s.key.isNotEmpty) SectionLabel(l.t(s.key)),
+              for (final a in s.value) _sheetTile(c, a, p),
+            ],
         ],
       ),
     ),
@@ -166,6 +180,7 @@ Future<void> openSelectionActions(BuildContext context, List<Person> people) {
           if (r != null) book.clearSelection();
         },
         key: const ValueKey('sel-star'),
+        group: 'selOrganize',
       ),
       _SheetAction(
         Icons.label_outline_rounded,
@@ -177,6 +192,7 @@ Future<void> openSelectionActions(BuildContext context, List<Person> people) {
           if (r != null) book.clearSelection();
         },
         key: const ValueKey('sel-group'),
+        group: 'selOrganize',
       ),
       if (people.any((p) => p.groups.isNotEmpty))
         _SheetAction(
@@ -193,31 +209,37 @@ Future<void> openSelectionActions(BuildContext context, List<Person> people) {
             );
             if (r != null) book.clearSelection();
           },
+          group: 'selOrganize',
         ),
+      _SheetAction(
+        Icons.merge_rounded,
+        l.t('mergeSelected'),
+        () => openMerge(context, only: people),
+        group: 'selOrganize',
+      ),
       _SheetAction(
         Icons.table_rows_outlined,
         l.t('batchEdit'),
         () => openPhoneBatch(context, people),
+        group: 'edit',
       ),
       _SheetAction(
         Icons.north_east_rounded,
         l.t('export'),
         () => openExport(context, people),
+        group: 'selShare',
       ),
       _SheetAction(
         Icons.ios_share_rounded,
         l.t('shareVcard'),
         () => shareContact(context, people),
+        group: 'selShare',
       ),
       _SheetAction(
         Icons.copy_all_rounded,
         l.t('copyNumbers'),
         () => copyNumbers(context, people),
-      ),
-      _SheetAction(
-        Icons.merge_rounded,
-        l.t('mergeSelected'),
-        () => openMerge(context, only: people),
+        group: 'selShare',
       ),
       _SheetAction(Icons.delete_outline_rounded, l.t('delete'), () async {
         final r = await applyChanges(

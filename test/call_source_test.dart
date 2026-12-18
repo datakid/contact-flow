@@ -1,6 +1,5 @@
 import 'package:contact_flow/calls/call_models.dart';
 import 'package:contact_flow/calls/call_source.dart';
-import 'package:contact_flow/services/edition.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,30 +70,5 @@ void main() {
     expect((await fake.readAll()).map((c) => c.dateMs), [3, 2, 1]);
     fake.granted = false;
     await expectLater(fake.readAll(), throwsStateError);
-  });
-
-  group('edition check', () {
-    test('matching builds pass', () {
-      expect(Edition.mismatch('lite', calls: false), isNull);
-      expect(Edition.mismatch('full', calls: true), isNull);
-    });
-
-    test('a full app with calls off is flagged', () {
-      expect(Edition.mismatch('full', calls: false), 'full');
-    });
-
-    test('a lite app with calls on is flagged', () {
-      expect(Edition.mismatch('lite', calls: true), 'lite');
-    });
-
-    test('no native answer (tests, web) is never a mismatch', () {
-      expect(Edition.mismatch(null), isNull);
-      expect(Edition.mismatch(''), isNull);
-    });
-
-    test('names follow the define', () {
-      expect(Edition.dartName(calls: true), 'full');
-      expect(Edition.dartName(calls: false), 'lite');
-    });
   });
 }

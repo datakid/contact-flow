@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.0
+
+- **One app, modular by choice.** The Lite and Full split is gone. Contacts, files and tags are always there; **Phone contacts** and **Call log** are switches in Settings → Modules. Turn either off and the tab disappears — nothing asks for a permission you did not choose. Existing Phone contacts users keep everything, and anyone who updates the old Lite build gets the same library and files untouched.
+- **Call log is opt-in only.** The tab appears when you switch it on, and the permission is requested at that moment, never at launch.
+- **Batch editor, rebuilt as a real spreadsheet.** Select rows from the row numbers (tap one, long-press for all), run any operation on just those rows, and the operation sheet tells you how many rows it will touch. Arrow-free keyboard flow: Tab moves across and down, Shift+Tab back, Esc leaves the cell. Cells commit on blur, show a live selection frame, and changed cells are tinted with a hairline. Sticky column headers, a new **Note** column that appears when your contacts have notes, and a new **Clear a field** operation.
+- **Simpler bulk actions.** The phone selection dock now shows the count and a one-tap select-all / clear. The selection action sheet is grouped and sectioned — Organize, Edit, Share, then Delete on its own — instead of one long list.
+- **Motion and polish.** Tabs slide and fade in the direction you moved, the selection dock rises into place, and all of it stops when the system asks for reduced motion.
+- **Screens, icons, colours and your data are unchanged.** Same brand mark, same palette, same files, same formats.
+
 ## 3.0.1
 
 - Swipe actions are much harder to trigger by accident. A deliberate drag is needed, quick flicks no longer fire, and flicking back cancels. The icon fills in with a small vibration when the action is armed, and the row springs back if you let go early. Mostly vertical scrolling never starts a swipe, and swipes that begin at the screen edge are left to the system back gesture. The Calls tab behaves the same way.

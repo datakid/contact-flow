@@ -1,7 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../services/edition.dart';
+import '../services/platform_gate.dart';
 import 'call_models.dart';
 
 abstract class CallSource {
@@ -17,8 +16,7 @@ class ChannelCallSource implements CallSource {
   ChannelCallSource([MethodChannel? channel])
     : _ch = channel ?? const MethodChannel('contactflow/calls');
 
-  static bool get supported =>
-      callsBuild && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported => PlatformGate.callLog;
 
   @override
   Future<bool> hasPermission() async =>

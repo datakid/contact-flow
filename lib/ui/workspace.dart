@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n.dart';
 import 'theme.dart';
 import 'widgets.dart';
-import '../services/edition.dart';
 
 class ScreenTitle extends StatelessWidget {
   final String text;
@@ -25,9 +24,13 @@ const tabFiles = 1;
 const tabCalls = 2;
 const tabTags = 3;
 
-List<int> navTabs({required bool tags}) => [
-  tabContacts,
-  if (callsBuild) tabCalls,
+List<int> navTabs({
+  required bool tags,
+  bool calls = false,
+  bool phone = true,
+}) => [
+  if (phone) tabContacts,
+  if (calls) tabCalls,
   if (tags) tabTags,
   tabFiles,
 ];
@@ -35,19 +38,23 @@ List<int> navTabs({required bool tags}) => [
 class AppNavBar extends StatelessWidget {
   final int tab;
   final bool tags;
+  final bool calls;
+  final bool phone;
   final ValueChanged<int> onChanged;
   const AppNavBar({
     super.key,
     required this.tab,
     required this.tags,
     required this.onChanged,
+    this.calls = false,
+    this.phone = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final p = context.pal;
-    final order = navTabs(tags: tags);
+    final order = navTabs(tags: tags, calls: calls, phone: phone);
     final (label, icon, selected) = (
       <int, String>{
         tabContacts: l.t('navContacts'),

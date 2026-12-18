@@ -432,3 +432,24 @@ String _replaceAll(String s, String find, String rep, bool ignoreCase) {
   if (!ignoreCase) return s.replaceAll(find, rep);
   return s.replaceAll(RegExp(RegExp.escape(find), caseSensitive: false), rep);
 }
+
+enum BlankField { name, company, note, both }
+
+class ClearField extends BatchOp {
+  final BlankField field;
+  const ClearField(this.field);
+  @override
+  void apply(Person p, int index) {
+    switch (field) {
+      case BlankField.name:
+        p.name = '';
+      case BlankField.company:
+        p.org = '';
+      case BlankField.note:
+        p.note = '';
+      case BlankField.both:
+        p.name = '';
+        p.org = '';
+    }
+  }
+}

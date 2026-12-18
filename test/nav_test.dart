@@ -43,6 +43,7 @@ void main() {
       final tags = await appWith({'tab': 3});
       final rig = await makeRig(app: calls);
       expect(effectiveTab(calls, rig.book), tabContacts);
+      expect(effectiveTab(calls, rig.book, calls: true), tabCalls);
       expect(effectiveTab(tags, rig.book), tabContacts);
       expect(effectiveTab(tags, rig.book, tags: true), tabTags);
     });

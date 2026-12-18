@@ -22,8 +22,6 @@ import 'ui/root.dart';
 import 'ui/store_error.dart';
 import 'ui/theme.dart';
 import 'calls/ignore_book.dart';
-import 'services/edition.dart';
-import 'ui/edition_error.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,11 +29,6 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final state = AppState();
   await state.init(detectRegion: true);
-  final badEdition = Edition.mismatch(await Edition.nativeName());
-  if (badEdition != null) {
-    runApp(EditionErrorApp(native: badEdition, lang: state.lang));
-    return;
-  }
   final ContactSource source = PhoneSource.supported
       ? PhoneSource()
       : FakeSource(
