@@ -26,7 +26,6 @@ jobs:
       - run: flutter config --no-analytics
       - run: flutter pub get --enforce-lockfile
       - run: tool/verify.sh
-      - run: flutter build apk --debug --flavor lite
-      - run: flutter build apk --debug --flavor full --dart-define=CALLS=true
-      - run: tool/check_permissions.sh
-      - run: flutter build web
+      - run: flutter build apk --release
+      - run: tool/check_permissions.sh build/app/outputs/flutter-apk/app-release.apk
+      - run: flutter build web --release

@@ -31,22 +31,17 @@ jobs:
       - name: release apks (arm64)
         if: inputs.builds != 'everything'
         run: |
-          flutter build apk --release --flavor lite --target-platform android-arm64
-          flutter build apk --release --flavor full --dart-define=CALLS=true --target-platform android-arm64
+          flutter build apk --release --target-platform android-arm64
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-lite-release.apk dist/contact-flow-lite.apk
-          cp build/app/outputs/flutter-apk/app-full-release.apk dist/contact-flow-full.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/contact-flow.apk
       - name: everything
         if: inputs.builds == 'everything'
         run: |
           mkdir dist
-          flutter build apk --release --flavor lite --split-per-abi
-          flutter build apk --release --flavor full --dart-define=CALLS=true --split-per-abi
+          flutter build apk --release --split-per-abi
           cp build/app/outputs/flutter-apk/app-*-release.apk dist/
-          flutter build apk --debug --flavor lite
-          cp build/app/outputs/flutter-apk/app-lite-debug.apk dist/
-          flutter build apk --debug --flavor full --dart-define=CALLS=true
-          cp build/app/outputs/flutter-apk/app-full-debug.apk dist/
+          flutter build apk --debug
+          cp build/app/outputs/flutter-apk/app-debug.apk dist/
           tool/check_permissions.sh
           flutter build web
           (cd build/web && zip -qr ../../dist/contact-flow-web.zip .)
